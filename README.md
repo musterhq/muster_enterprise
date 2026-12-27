@@ -2,27 +2,31 @@
 
 This Frappe v16 app gives employees assigned workspaces, private agent conversations, team chat, notes, personal connections and reviewed guidance. On an ERPNext site it can also list purchase orders for a single project. It never imports the desktop profile. Messages stay in the site's database. Notes are filtered by author in Muster. Like any site record, they remain subject to server operator and backup access.
 
+[Roll out Muster to your organisation](ROLLOUT.md) · [Desktop and mobile releases](https://github.com/musterhq/muster-code/releases)
+
 ## Choose a database
 
 Prefer PostgreSQL for a new Muster site. The companion also supports an existing MariaDB bench. We exercised ERPNext on both, including company setup and draft purchase orders. The [upstream support statement](https://github.com/frappe/helm/blob/main/erpnext/README.md) specifies MariaDB for ERPNext. Qualify the other ERP modules your organisation uses before selecting PostgreSQL for production. No cross-database synchronization or database conversion is included. The Python app uses Frappe document and query APIs on both databases.
 
 ## Install on a bench
 
-Back up the target site. From the bench root, set the two paths below. The source must stay installed for the lifetime of the site. Use a dedicated checkout pinned to the reviewed commit.
+For a new install, use a Frappe v16 bench and replace the example hostname. Run the commands from the bench root. Fetch the app once per bench, then install it on each intended site.
 
 ```sh
 site=erp.example.org
-source_dir=/absolute/path/to/muster-code/integrations/frappe/muster_enterprise
 bench --site "$site" backup --with-files
-test ! -e apps/muster_enterprise && ln -s "$source_dir" apps/muster_enterprise
-./env/bin/python -m pip install -e apps/muster_enterprise
-grep -qxF muster_enterprise sites/apps.txt || printf '%s\n' muster_enterprise >> sites/apps.txt
-bench --site "$site" clear-cache
+bench get-app --branch deploy/frappe-enterprise-v16 https://github.com/musterhq/muster_enterprise.git
 bench --site "$site" install-app muster_enterprise
 bench --site "$site" list-apps
 ```
 
-For a bench managed by uv, use `uv pip install --python env/bin/python -e apps/muster_enterprise` in place of pip. Reload the site's web and worker processes through its supervisor. For subsequent upgrades run `bench --site "$site" migrate` and reload the processes.
+For a managed bench, use the same repository and branch in your host's app installer. The app identifier is `muster_enterprise`. The tag `v0.3.22` identifies the companion shipped with Muster Agent 0.3.22. Its Python package version is `0.1.0`. Compare the deployed Git commit when checking this release.
+
+### Upgrade an existing installation
+
+Back up every affected site with files. Verify which sites share this bench. Use the existing app registration. Update to the reviewed revision, run `bench --site "$site" migrate` for each affected site and restart web and worker processes through the supervisor. On a managed host, use its backed-up update and migration workflow. Check the installed revision and open **Muster Settings**. If an older installation tracks the deployment branch in the main client repository, keep that branch synchronized until the host supports changing origins in place. Never uninstall to change repositories.
+
+## Sign in and assign access
 
 1. In Frappe Desk, open **Muster Settings** as a System Manager. Set the organisation name. The installer creates a public OAuth client named **Muster Desktop** with consent enabled and the exact loopback callback `http://127.0.0.1:41879/muster/callback`. Do not distribute a client secret. By default the client allows Desk users.
 2. Open **User Group** and add only the employees who should share the workspace. Open **Muster Workspace**, give it a recognisable name and choose that group. Enable team messages and private notes as appropriate. Changing a group's membership changes who can see its existing team history.
@@ -65,7 +69,7 @@ The employee signs in with a domain. Muster obtains group membership and workspa
 2. Open **Groups** to create a team. Under **Active workspaces**, select its group, the allowed tools, ERP project, agent and review group. Members receive that workspace on their next refresh. Use **Check access** to preview an employee's desktop capabilities without opening their conversations. ERPNext still controls individual documents.
 3. Use **Individual limits** to disable access, deny tools or reduce a person's model budget. These rules cannot add a capability the group lacks.
 4. Use a separately approved deployment profile per site. The site operator provisions executable paths, model gateways and secrets outside employee-accessible records. Frappe administrators assign models by name. An empty profile can run the enabled order and approved memory lookups without a language model.
-5. For independent review and private index configuration, follow the [Hindsight guide](../hindsight/README.md). Enable the site scheduler and a worker. Pending or rejected lessons are excluded. Only approved revisions with an index receipt are eligible. Memory review and retrieval are currently bounded to one workspace.
+5. For independent review and private index configuration, follow the [Hindsight guide](https://github.com/musterhq/muster-code/blob/agent-v0.3.22/integrations/frappe/hindsight/README.md). Enable the site scheduler and a worker. Pending or rejected lessons are excluded. Only approved revisions with an index receipt are eligible. Memory review and retrieval are currently bounded to one workspace.
 6. For private Gmail and Drive search, follow [Google setup](GOOGLE.md). Both the site and the workspace must allow each service. Access also requires the employee's consent. A manager does not inherit these grants.
 
 ## Model profiles
