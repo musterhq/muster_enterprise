@@ -187,3 +187,14 @@ With drawings enabled, **Open DWG or DXF** in the desktop composer reads selecte
 ### Project messaging
 
 Enable project WhatsApp search in **Muster Settings**. Map an existing Frappe message record type, its group ID field and text field. The record must have a project link. List permitted group IDs in each workspace. A personal restriction can block access. Search checks the latest 100 permitted group records in the project, returns up to ten matches and never sends a WhatsApp message. The customer's existing integration remains responsible for ingestion.
+
+## Assign work skills
+
+After updating the app, run the standard site migration to sync the new DocTypes and Desk sidebar. No skills or assignments are created automatically.
+
+1. As a System Manager, open **Muster Enterprise → Skills → Skill library**. Add a name, a short description and the instructions employees can use in a work chat. Leave out credentials and sensitive data. Enable and save the skill.
+2. Choose **Assign skill**. Select the workspace, then choose **User**, **User Group** or **Workspace**. A recipient must already have agent chat access in that workspace.
+3. Review the personal options before enabling the assignment. Both start off. To allow only personal skills or plugins, create an assignment from **Skills → Skill assignments**, leave **Skill** blank and select the applicable options.
+4. Enable the assignment and save. To withdraw it, disable the assignment. Check for other applicable assignments, including group and workspace grants. Disabling a library skill also suspends personal options on assignments that name that skill.
+
+You can also open **Skills** from Muster Settings or a saved Muster Workspace. The workspace shortcut filters assignments to that workspace.
