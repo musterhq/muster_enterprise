@@ -198,3 +198,18 @@ After updating the app, run the standard site migration to sync the new DocTypes
 4. Enable the assignment and save. To withdraw it, disable the assignment. Check for other applicable assignments, including group and workspace grants. Disabling a library skill also suspends personal options on assignments that name that skill.
 
 You can also open **Skills** from Muster Settings or a saved Muster Workspace. The workspace shortcut filters assignments to that workspace.
+
+## Managed browsing and computer use
+
+In **Muster Enterprise → Skills → Skill assignments**, choose a workspace and an audience. The following capabilities start off and can be assigned independently. Leave the library skill blank to grant a capability on its own. A linked skill must remain enabled. After an upgrade, migrate the site to install the updated assignment fields and the private computer usage ledger.
+
+- **Allow public web** requires the site and workspace browser switches and current Agent access. The desktop uses this grant for public websites without adding individual domains to the existing managed host list.
+- **Allow computer use** requires an assigned model, Full access on the workspace and Full access in the current private chat. A personal plugin grant cannot enable computer use.
+
+Select a device tool for one private chat message. The desktop sends the usual authenticated `api.post` with `device_tools="browser"` or `device_tools="computer"`. The assigned chat model can request one action or answer normally. No extra model chooses the app. Only a fresh post can return `device_tool`. Chat history and a repeated request ID return no executable action.
+
+The browser tool can request an approved HTTPS address, a public search when public browsing is enabled, or a review of the active page. Existing managed host permissions still work without a public web grant. Review any text before sending it in a follow-up.
+
+For computer use, the chat model names a running app and describes a task. Review the selected window’s accessibility text before sharing it. The desktop can send up to 3,000 characters of that approved text through `api.computer_step` for the same conversation, request ID and task within five minutes. The same assigned model may propose a single click, a single-line text change or a final summary. Confirm the exact control and change in the desktop app before applying it. The server never executes a device action.
+
+Both calls share the daily employee workspace budget. The ordinary chat stores the employee’s message and the assistant’s response. A separate private usage record tracks the one-use request key, workspace, date and units with ordinary document ownership metadata. It stores no accessibility text, task arguments or proposed action. Interrupted control requests may consume the full reservation. Avoid sharing credentials and disable request-body logging in the surrounding infrastructure. The assigned provider may have its own retention settings.
