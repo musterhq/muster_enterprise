@@ -1,0 +1,70 @@
+"""The few places where Frappe v15 and v16 differ for this app, and whether Frappe Flow is present.
+
+Frappe Flow ships inside Frappe v16. A v15 site has no Flow code and no Flow tables, so every Flow
+feature checks `flow_installed()` first and stays hidden, with FLOW_NOTE shown to administrators.
+See COMPAT.md in the repository root for the full list and where each difference is used.
+"""
+import contextlib
+import importlib
+import inspect
+
+import frappe
+
+FLOW_NOTE = "Available when Frappe Flow is installed."
+
+
+def flow_installed():
+    """True when this Frappe ships Flow and the site has its tables. Cached for the request."""
+    cached = getattr(frappe.local, "muster_flow_installed", None)
+    if isinstance(cached, bool):
+        return cached
+    try:
+        importlib.import_module("frappe.flow")  # v16 core only
+        present = bool(frappe.db.exists("DocType", "Flow Model"))
+    except ImportError:
+        present = False
+    try:
+        frappe.local.muster_flow_installed = present
+    except Exception:  # outside a site context there is nothing to cache on
+        pass
+    return present
+
+
+def _takes_local_flag():
+    try:
+        params = inspect.signature(frappe.cache.get_value).parameters
+    except (TypeError, ValueError):
+        return True
+    return "use_local_cache" in params or any(p.kind is p.VAR_KEYWORD for p in params.values())
+
+
+def shared_value(key):
+    """Read a Redis cache value that another worker may have changed during this request.
+
+    v16 takes use_local_cache=False. v15 has no such flag and keeps a per-request copy, so drop
+    that copy and read with expires=True, which also stops v15 from storing a new one."""
+    if _takes_local_flag():
+        return frappe.cache.get_value(key, use_local_cache=False)  # frappe-api: v16 only
+    frappe.local.cache.pop(frappe.cache.make_key(key), None)
+    return frappe.cache.get_value(key, expires=True)
+
+
+def read_only():
+    """A read-only database transaction on v16. v15 has no such guard, so the block runs as is;
+    its only caller is a Flow path, and Flow exists only on v16."""
+    guard = getattr(frappe.db, "read_only", None)
+    return guard() if callable(guard) else contextlib.nullcontext()
+
+
+def boot(bootinfo):
+    """boot_session hook: Desk forms hide Flow settings on a site without Flow."""
+    bootinfo.muster_flow_installed = flow_installed()
+
+
+def public_client(client):
+    """Whether an OAuth Client is public (no client secret).
+
+    v16 records this as token_endpoint_auth_method "None". v15 has no such field, and its token endpoint
+    identifies the client by client_id alone without checking a secret, so every v15 client is public."""
+    check = getattr(client, "is_public_client", None)
+    return check() if callable(check) else True
