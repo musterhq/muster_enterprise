@@ -1,7 +1,7 @@
 name: CI
 
 # Checks that run without a Frappe bench: a lint for errors that break import, a byte-compile
-# of every module, and every test in tests/ that uses the in-file Frappe stub.
+# of every module, and every test in tests/ and muster_enterprise/tests_local/ that uses the in-file Frappe stub.
 on:
   push:
     branches: [main, 'deploy/**']
@@ -45,7 +45,7 @@ jobs:
       - name: Unit tests
         working-directory: tests
         # Not run here:
-        #   *_db.py           need a bench and a site (import frappe for real)
+        #   *_db.py           need a bench and a disposable test site (import frappe for real); sites_db.py is their helper
         #   acceptance_site.py also runs on a disposable site; its stubbed cases run below
         #   reconcile.py       is an operator CLI, not a test
         run: |
@@ -54,6 +54,18 @@ jobs:
             case "$f" in *_db.py|reconcile.py) continue ;; esac
             echo "::group::$f"
             if ! python -B "$f"; then failed=1; echo "::error file=tests/$f::$f failed"; fi
+            echo "::endgroup::"
+          done
+          exit $failed
+
+      - name: Local unit tests
+        working-directory: muster_enterprise/tests_local
+        run: |
+          failed=0
+          for f in *.py; do
+            case "$f" in __init__.py) continue ;; esac
+            echo "::group::tests_local/$f"
+            if ! python -B "$f"; then failed=1; echo "::error file=muster_enterprise/tests_local/$f::$f failed"; fi
             echo "::endgroup::"
           done
           exit $failed
