@@ -68,3 +68,28 @@ def public_client(client):
     identifies the client by client_id alone without checking a secret, so every v15 client is public."""
     check = getattr(client, "is_public_client", None)
     return check() if callable(check) else True
+
+
+# Link fields that point at a Flow doctype. Frappe refuses to open a form whose Link names a missing
+# doctype ("Field ... is referring to non-existing doctype"), so a site without Flow shows them as text.
+FLOW_LINKS = (("Muster Workspace", "flow_agent"),)
+
+
+def sync_flow_links():
+    """after_install and after_migrate: Property Setters that turn FLOW_LINKS into Data without Flow,
+    removed again once Flow is present (for example after an upgrade to v16)."""
+    from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+    present = flow_installed()
+    for doctype, field in FLOW_LINKS:
+        changed = False
+        for prop, value in (("fieldtype", "Data"), ("options", "")):
+            name = frappe.db.get_value("Property Setter", {"doc_type": doctype, "field_name": field, "property": prop})
+            if present and name:
+                frappe.delete_doc("Property Setter", name, ignore_permissions=True)
+                changed = True
+            elif not present and not name:
+                make_property_setter(doctype, field, prop, value, "Select" if prop == "fieldtype" else "Text",
+                                     validate_fields_for_doctype=False)
+                changed = True
+        if changed:
+            frappe.clear_cache(doctype=doctype)

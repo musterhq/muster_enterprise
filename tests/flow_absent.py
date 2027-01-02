@@ -178,6 +178,35 @@ class WithoutFlow(unittest.TestCase):
         self.assertIn("Available when Frappe Flow is installed.", js)
 
 
+class FlowLinks(unittest.TestCase):
+    def setUp(self):
+        frappe.local = SimpleNamespace(cache={})
+        frappe.db = MagicMock(name="db")
+        frappe.delete_doc = MagicMock()
+        frappe.clear_cache = MagicMock()
+        self.made = []
+        sys.modules["frappe.custom.doctype.property_setter.property_setter"] = SimpleNamespace(
+            make_property_setter=lambda *args, **kwargs: self.made.append(args[:4]))
+
+    def tearDown(self):
+        sys.modules.pop("frappe.flow", None)
+
+    # Spec: MUS-SPEC-13-1338C
+    def test_flow_links_are_text_without_flow_and_links_again_with_it(self):
+        frappe.db.get_value.return_value = None
+        compat.sync_flow_links()
+        self.assertEqual(self.made, [("Muster Workspace", "flow_agent", "fieldtype", "Data"),
+                                     ("Muster Workspace", "flow_agent", "options", "")])
+        frappe.clear_cache.assert_called_once_with(doctype="Muster Workspace")
+        sys.modules["frappe.flow"] = types.ModuleType("frappe.flow")
+        frappe.local = SimpleNamespace(cache={})
+        frappe.db.exists.return_value = True
+        frappe.db.get_value.return_value = "PS-1"
+        compat.sync_flow_links()
+        self.assertEqual(frappe.delete_doc.call_count, 2)
+        self.assertEqual(len(self.made), 2)
+
+
 class WithFlow(unittest.TestCase):
     def setUp(self):
         frappe.local = SimpleNamespace(cache={})
