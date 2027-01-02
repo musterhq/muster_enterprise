@@ -297,6 +297,15 @@ class VersionDifferences(unittest.TestCase):
         self.assertEqual(set(fields), v15)
 
     # Spec: MUS-SPEC-13-1338D
+    def test_unique_columns_quoted_on_v15_postgres_only(self):
+        for version, db, expected in (("15.99.0", "postgres", ['"workspace"', '"user"']), ("16.69.1", "postgres", ["workspace", "user"]),
+                                      ("15.133.1", "mariadb", ["workspace", "user"])):
+            frappe.__version__ = version
+            frappe.db = MagicMock(db_type=db)
+            compat.add_unique("Muster Model Assignment", ["workspace", "user"], "unique_pair")
+            frappe.db.add_unique.assert_called_once_with("Muster Model Assignment", expected, "unique_pair")
+
+    # Spec: MUS-SPEC-13-1338D
     def test_read_only_guard_only_where_frappe_has_it(self):
         frappe.db = SimpleNamespace()
         with compat.read_only():

@@ -93,3 +93,13 @@ def sync_flow_links():
                 changed = True
         if changed:
             frappe.clear_cache(doctype=doctype)
+
+
+def add_unique(doctype, fields, constraint_name):
+    """frappe.db.add_unique, with column names quoted on v15 PostgreSQL.
+
+    v15's PostgreSQL version joins the names into the statement as they are, so a reserved word such as
+    `user` is a syntax error there. v16 and MariaDB quote them themselves."""
+    if frappe.db.db_type == "postgres" and int(str(frappe.__version__).split(".")[0]) < 16:
+        fields = [f'"{field}"' for field in fields]
+    frappe.db.add_unique(doctype, fields, constraint_name)
