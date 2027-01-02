@@ -79,24 +79,21 @@ def _fail(job, what=None):
     return failures
 
 
-HEARTBEAT_GRACE = 120  # seconds; RQ workers heartbeat about every 30 s while a job runs
-
-
 def _live_workers():
+    """Names of registered RQ workers. A worker's registration expires about 90 s after it dies mid-job (its
+    monitoring heartbeat stops); a live worker keeps it for as long as its job may run."""
     try:
         from frappe.utils.background_jobs import get_redis_conn
         from rq.worker import Worker
-        now = time.time()
-        return {w.name for w in Worker.all(connection=get_redis_conn())
-                if w.last_heartbeat and now - w.last_heartbeat.timestamp() < HEARTBEAT_GRACE}
+        return {w.name for w in Worker.all(connection=get_redis_conn())}
     except Exception:
         return None
 
 
 def _release_orphan(job_id, live):
     """A wake left "started" by a worker that died (killed, out of memory, redeployed) makes deduplicate=True skip
-    every later enqueue until RQ times it out (600 s plus cleanup). Drop it once its worker is gone; the event
-    request key still stops a second summary. Returns True when a stale job was released."""
+    every later enqueue until RQ times it out (600 s plus cleanup). Drop it once its worker is no longer
+    registered; the event request key still stops a second summary. Returns True when a stale job was released."""
     if live is None:
         return False
     try:
