@@ -27,6 +27,8 @@ Checked against Frappe `version-15` at 15.133.1, tag `v15.99.0` and `version-16`
 | `OAuthClient.is_public_client()` and `token_endpoint_auth_method` | absent; the token endpoint identifies the client by `client_id` and never checks a secret | public when the method is "None" | `api.py:32,35,59`, `always_on.py:164`, `thread_mcp.py:95`; `install.py:11` sets the field | `compat.public_client()`: every v15 client is public. The extra field is ignored on insert in v15 |
 | Email Account `frappe_mail_site` | absent (Unknown column) | Frappe Mail accounts | `mailbox.py:40` | request it only when the doctype has it |
 | DocField `mask` | absent (AttributeError) | masked fields | `site_records.py:96` | `f.get("mask")` |
+| `frappe.db.add_unique` on PostgreSQL | joins column names unquoted, so `user` (reserved) is a syntax error and the site does not install | quotes them | `muster_model_assignment.py:9` | `compat.add_unique()` quotes them on v15 PostgreSQL |
+| Desk form with a Link to a missing doctype | refuses to open ("Field flow_agent is referring to non-existing doctype Flow Agent") | Flow Agent exists | `Muster Workspace.flow_agent` | `compat.sync_flow_links()` (after install and migrate) shows the field as text through a Property Setter without Flow, and removes it once Flow is present |
 | System Settings `enable_mcp` and `/api/v2/mcp` | absent; `get_system_settings` returns nothing | native MCP | `api.py:36` | no change: v15 advertises `mcp: false` and the desktop uses Frappe methods |
 | OAuth PKCE, `frappe.integrations.oauth2.authorize` and `get_token` | present | present | desktop and mobile sign-in | no change |
 | `frappe.enqueue(job_id=, deduplicate=)`, `frappe.cache.lock`, `hset`/`hget`, `frappe.db.after_commit`, `add_unique`, `savepoint`, `frappe.qb` with `Sum` | present | present | scheduler and locks | no change |
@@ -36,7 +38,7 @@ Every other `frappe.*` name, import and call keyword the app uses resolves the s
 ### Doctypes, hooks and Desk
 
 - **Field types and doctype options**: every field type (including Long Int, Tab Break and Password) and option (`placeholder`, `non_negative`, `show_title_field_in_link`, naming rules) exists in v15.
-- **Link to Flow Agent** (`Muster Workspace.flow_agent`): migrate skips link validation on import, so the field is harmless on v15. Desk shows "Use Frappe Flow in this workspace" read-only with the note "Available when Frappe Flow is installed." and its dependent fields stay hidden.
+- **Link to Flow Agent** (`Muster Workspace.flow_agent`): migrate skips link validation on import, but Desk refuses to open a form whose Link names a missing doctype, so on v15 a Property Setter shows it as text (see the table). Desk shows "Use Frappe Flow in this workspace" read-only with the note "Available when Frappe Flow is installed." and its dependent fields stay hidden.
 - **Hooks**: `has_permission`, `permission_query_conditions`, cron `scheduler_events`, `doc_events`, `after_install`, `after_migrate` and `boot_session` behave the same. `flow_tools` is read only by Flow, so v15 ignores it.
 - **Desk scripts**: `frappe.ui.form.on`, `add_custom_button`, `set_df_property`, `set_query`, `frappe.call`, `frappe.prompt`, `frappe.ui.Dialog`, Autocomplete `set_data` and the `templates/web.html` page all exist in v15. Forms read `frappe.boot.muster_flow_installed` (set by `compat.boot`) to hide Flow settings.
 
@@ -66,4 +68,4 @@ Frappe Flow ships inside Frappe v16 (`frappe/flow`, module "Flow"). It is not a 
 
 - `compat/frappe_api.py` installs nothing itself; CI installs the app beside a real Frappe and runs it. It fails on a missing module, name or call keyword, a Flow import outside a guarded Flow module, or an app module that does not import.
 - `tests/flow_absent.py` runs every module with Frappe Flow absent and checks each gated feature.
-- A throwaway frappe/erpnext v15 bench installed, migrated and served the app (see the pull request for the run).
+- A throwaway frappe/erpnext v15.129.5 bench (Frappe 15.133.1, Python 3.11) with a MariaDB site (ERPNext) and a PostgreSQL site: install, migrate, the bench's dependency check, the `*_db.py` tests and `acceptance_site.py` on both sites, the desktop's PKCE sign-in, home and one agent chat turn against a local synthetic model, and Desk. Before this change, the same bench installed the app with only a warning, then failed sign-in (`is_public_client`), every access check (`use_local_cache`) and the project evidence import.
