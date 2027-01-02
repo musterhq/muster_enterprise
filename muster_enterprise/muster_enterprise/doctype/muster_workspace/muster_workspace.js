@@ -50,7 +50,9 @@ frappe.ui.form.on("Muster Workspace", {
       // Rebuild the control, not just the metadata of a Data input.
       const field=frm.fields_dict.agent_profile;
       frm.set_df_property("agent_profile","description",message.length
-        ? __("Choose an approved site profile or Flow model. Employees keep their own permissions.")
+        ? (frappe.boot.muster_flow_installed
+          ? __("Choose an approved site profile or Flow model. Employees keep their own permissions.")
+          : __("Choose an approved site profile. Employees keep their own permissions."))
         : frappe.boot.muster_flow_installed
           ? __("No models available. Add an enabled chat provider and model in Flow, then reload.")
           : __("No models available. Ask the site operator to add a model profile, then reload."));
